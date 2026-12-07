@@ -1,4 +1,4 @@
-package com.example.screen_rec
+package com.example.freerec
 
 import io.flutter.embedding.android.FlutterActivity
 

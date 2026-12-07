@@ -6,10 +6,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'screenshot_editor.dart';
 
-void main() => runApp(const ScreenRecApp());
+void main() => runApp(const FreeRecApp());
 
-class ScreenRecApp extends StatelessWidget {
-  const ScreenRecApp({super.key});
+class FreeRecApp extends StatelessWidget {
+  const FreeRecApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,

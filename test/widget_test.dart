@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Size;
-import 'package:screen_rec/main.dart';
+import 'package:freerec/main.dart';
 
 void main() {
   testWidgets('shows recorder controls', (tester) async {
     await tester.binding.setSurfaceSize(const Size(334, 530));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(const ScreenRecApp());
+    await tester.pumpWidget(const FreeRecApp());
     expect(find.text('FreeRec'), findsOneWidget);
     expect(find.text('Record'), findsOneWidget);
     expect(find.text('Screenshot'), findsOneWidget);

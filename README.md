@@ -17,8 +17,8 @@ FreeRec is a portable Windows x64 app for taking screenshots and recording your 
 
 1. [Download `FreeRec-Windows-x64.zip`](https://github.com/Munsif-Ali/screen_rec/releases/latest/download/FreeRec-Windows-x64.zip).
 2. Right-click the downloaded ZIP in File Explorer and select **Extract All…**. Choose a destination and extract the entire archive.
-3. Open the extracted folder and double-click **`screen_rec.exe`**. FreeRec is portable and runs directly from this folder.
-4. Keep `screen_rec.exe`, `flutter_windows.dll`, and the `data` folder together. To move FreeRec, move the entire extracted folder.
+3. Open the extracted folder and double-click **`freerec.exe`**. The original v1.0.0 archive uses the filename `screen_rec.exe`.
+4. Keep the executable, `flutter_windows.dll`, and the `data` folder together. To move FreeRec, move the entire extracted folder.
 
 Screenshots work immediately. For video recording, set up FFmpeg below. FreeRec usually saves files to **Pictures → FreeRec**, using the Windows Pictures folder for your account.
 
@@ -58,7 +58,10 @@ To build and package the x64 release:
 
 ```powershell
 flutter build windows --release
-Compress-Archive -Path 'build/windows/x64/runner/Release/*' -DestinationPath 'build/FreeRec-Windows-x64.zip' -Force
+$release = 'build/windows/x64/runner/Release'
+$files = 'freerec.exe', 'flutter_windows.dll', 'native_assets.json', 'data' |
+  ForEach-Object { Join-Path $release $_ }
+Compress-Archive -LiteralPath $files -DestinationPath 'build/FreeRec-Windows-x64.zip' -Force
 ```
 
 The executable and its runtime files are under `build/windows/x64/runner/Release/`. Test the packaged ZIP by extracting it to a separate folder and launching the executable from there.
