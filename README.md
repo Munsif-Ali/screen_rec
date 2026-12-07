@@ -2,6 +2,8 @@
 
 FreeRec is a portable Windows x64 app for taking screenshots and recording your screen. It saves captures locally and has no account requirement, monthly screenshot quota, or built-in recording time limit.
 
+**[Download FreeRec for Windows x64](https://github.com/Munsif-Ali/screen_rec/releases/latest/download/FreeRec-Windows-x64.zip)** · [Release notes](https://github.com/Munsif-Ali/screen_rec/releases/latest)
+
 ## Features
 
 - **Floating controls** — A draggable, always-on-top launcher with hover shortcuts for screenshots and recording. Pin the branded tab or unpin it to show a small logo at rest.
@@ -13,7 +15,7 @@ FreeRec is a portable Windows x64 app for taking screenshots and recording your 
 
 ## Download and run
 
-1. Open this repository’s **Releases** section, select the latest release, and download **`FreeRec-Windows-x64.zip`** under **Assets**.
+1. [Download `FreeRec-Windows-x64.zip`](https://github.com/Munsif-Ali/screen_rec/releases/latest/download/FreeRec-Windows-x64.zip).
 2. Right-click the downloaded ZIP in File Explorer and select **Extract All…**. Choose a destination and extract the entire archive.
 3. Open the extracted folder and double-click **`screen_rec.exe`**. FreeRec is portable and runs directly from this folder.
 4. Keep `screen_rec.exe`, `flutter_windows.dll`, and the `data` folder together. To move FreeRec, move the entire extracted folder.
