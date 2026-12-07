@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Size;
-import 'package:freerec/main.dart';
+import 'package:freerec/app/freerec_app.dart';
 
 void main() {
   testWidgets('shows recorder controls', (tester) async {

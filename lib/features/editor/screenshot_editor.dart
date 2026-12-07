@@ -1,25 +1,13 @@
-import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data' show Endian;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-part 'screenshot_annotations.dart';
-
-enum _Tool {
-  pen('Freehand', Icons.edit_outlined),
-  line('Line', Icons.horizontal_rule),
-  arrow('Arrow', Icons.north_east),
-  rectangle('Rectangle', Icons.crop_square),
-  ellipse('Ellipse', Icons.circle_outlined),
-  highlight('Highlight', Icons.highlight);
-
-  const _Tool(this.label, this.icon);
-  final String label;
-  final IconData icon;
-}
+import 'annotation.dart';
+import 'screenshot_export.dart';
+import 'screenshot_painter.dart';
+import 'widgets/annotation_color_picker.dart';
 
 class ScreenshotEditor extends StatefulWidget {
   const ScreenshotEditor({super.key, required this.image});
@@ -33,20 +21,20 @@ class ScreenshotEditor extends StatefulWidget {
 class _ScreenshotEditorState extends State<ScreenshotEditor> {
   late final Future<ui.Image> _loading = _load();
   ui.Image? _image;
-  final List<_Annotation> _annotations = [];
-  _Tool? _tool;
+  final List<Annotation> _annotations = [];
+  AnnotationTool? _tool;
   double _width = 4;
   double _textSize = 22;
   bool _grid = false;
-  final List<_Annotation> _redo = [];
+  final List<Annotation> _redo = [];
   bool _busy = false;
   String? _pendingText;
   String _status = '';
   Color _textColor = Colors.white;
   Color _drawingColor = const Color(0xffff406e);
-  _Line? _stroke;
+  StrokeAnnotation? _stroke;
 
-  void _addAnnotation(_Annotation annotation) {
+  void _addAnnotation(Annotation annotation) {
     _annotations.add(annotation);
     _redo.clear();
   }
@@ -100,76 +88,10 @@ class _ScreenshotEditorState extends State<ScreenshotEditor> {
 
   Future<void> _pickColor({required bool drawing}) async {
     final current = drawing ? _drawingColor : _textColor;
-    var hex = current.toARGB32().toRadixString(16).substring(2).toUpperCase();
-    final color = await showDialog<Color>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, update) {
-          final rgb = RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(hex)
-              ? int.parse(hex, radix: 16)
-              : null;
-          return AlertDialog(
-            title: Text(drawing ? 'Drawing color' : 'Text color'),
-            content: SizedBox(
-              width: 300,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Wrap(
-                    children: [
-                      for (final (name, swatch) in const [
-                        ('White', Colors.white),
-                        ('Black', Colors.black),
-                        ('Red', Color(0xffff406e)),
-                        ('Orange', Color(0xffff931f)),
-                        ('Yellow', Color(0xffffdc48)),
-                        ('Green', Color(0xff36d580)),
-                        ('Blue', Color(0xff449cff)),
-                        ('Purple', Color(0xffa774ff)),
-                      ])
-                        IconButton(
-                          tooltip: name,
-                          onPressed: () => Navigator.pop(context, swatch),
-                          icon: Icon(
-                            Icons.circle,
-                            color: swatch,
-                            shadows: const [
-                              Shadow(color: Colors.white54, blurRadius: 3),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                  TextFormField(
-                    initialValue: hex,
-                    decoration: InputDecoration(
-                      labelText: 'Custom hex color',
-                      prefixText: '#',
-                      suffixIcon: rgb == null
-                          ? null
-                          : Icon(Icons.circle, color: Color(0xff000000 | rgb)),
-                    ),
-                    maxLength: 6,
-                    onChanged: (value) => update(() => hex = value.trim()),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: rgb == null
-                    ? null
-                    : () => Navigator.pop(context, Color(0xff000000 | rgb)),
-                child: const Text('Use color'),
-              ),
-            ],
-          );
-        },
-      ),
+    final color = await showAnnotationColorPicker(
+      context,
+      current: current,
+      title: drawing ? 'Drawing color' : 'Text color',
     );
     if (!mounted || color == null) return;
     setState(() {
@@ -185,41 +107,9 @@ class _ScreenshotEditorState extends State<ScreenshotEditor> {
     final image = _image;
     if (image == null || _busy) return;
     setState(() => _busy = true);
-    final recorder = ui.PictureRecorder();
-    final size = Size(image.width.toDouble(), image.height.toDouble());
-    _PreviewPainter(image, _annotations).paint(Canvas(recorder), size);
-    final picture = recorder.endRecording();
-    ui.Image? rendered;
     try {
-      rendered = await picture.toImage(image.width, image.height);
-      if (copy) {
-        final rgba = (await rendered.toByteData())!.buffer.asUint8List();
-        final dib = ByteData(40 + rgba.length);
-        dib.setUint32(0, 40, Endian.little);
-        dib.setInt32(4, image.width, Endian.little);
-        dib.setInt32(8, -image.height, Endian.little);
-        dib.setUint16(12, 1, Endian.little);
-        dib.setUint16(14, 32, Endian.little);
-        final bytes = dib.buffer.asUint8List();
-        for (var i = 0; i < rgba.length; i += 4) {
-          bytes[i + 40] = rgba[i + 2];
-          bytes[i + 41] = rgba[i + 1];
-          bytes[i + 42] = rgba[i];
-        }
-        await const MethodChannel('freerec/windows')
-            .invokeMethod<void>('copyScreenshot', bytes);
-        if (mounted) Navigator.pop(context);
-      } else {
-        final png = (await rendered.toByteData(
-          format: ui.ImageByteFormat.png,
-        ))!;
-        final path = await const MethodChannel('freerec/windows')
-            .invokeMethod<String>('screenshotSavePath');
-        if (path == null) throw StateError('Missing screenshot save path');
-        final file = File(path);
-        await file.writeAsBytes(png.buffer.asUint8List(), flush: true);
-        if (mounted) Navigator.pop(context, file.path);
-      }
+      final path = await exportScreenshot(image, _annotations, copy: copy);
+      if (mounted) Navigator.pop(context, path);
     } catch (error) {
       if (mounted) {
         setState(
@@ -229,8 +119,6 @@ class _ScreenshotEditorState extends State<ScreenshotEditor> {
         );
       }
     } finally {
-      rendered?.dispose();
-      picture.dispose();
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -281,7 +169,7 @@ class _ScreenshotEditorState extends State<ScreenshotEditor> {
                                   ? null
                                   : (details) => setState(() {
                                       _addAnnotation(
-                                        _Label(
+                                        TextAnnotation(
                                           details.localPosition / scale,
                                           _pendingText!,
                                           _textColor,
@@ -297,7 +185,7 @@ class _ScreenshotEditorState extends State<ScreenshotEditor> {
                                       final points = [
                                         details.localPosition / scale,
                                       ];
-                                      final stroke = _Line(
+                                      final stroke = StrokeAnnotation(
                                         points,
                                         _drawingColor,
                                         _tool!,
@@ -318,7 +206,7 @@ class _ScreenshotEditorState extends State<ScreenshotEditor> {
                                   image.width * scale,
                                   image.height * scale,
                                 ),
-                                painter: _PreviewPainter(
+                                painter: ScreenshotPainter(
                                   image,
                                   _annotations,
                                   grid: _grid,
@@ -396,7 +284,7 @@ class _ScreenshotEditorState extends State<ScreenshotEditor> {
     child: ListView(
       padding: const EdgeInsets.all(10),
       children: [
-        for (final tool in _Tool.values)
+        for (final tool in AnnotationTool.values)
           ListTile(
             dense: true,
             leading: Icon(tool.icon, size: 18),
@@ -466,96 +354,4 @@ class _ScreenshotEditorState extends State<ScreenshotEditor> {
       ),
     ],
   );
-}
-
-sealed class _Annotation {
-  void paint(Canvas canvas, double unit);
-}
-
-class _Line extends _Annotation {
-  _Line(this.points, this.color, this.tool, this.width);
-  final List<Offset> points;
-  final Color color;
-  final _Tool tool;
-  final double width;
-
-  void extend(Offset point) {
-    if (tool == _Tool.pen || points.length == 1) {
-      points.add(point);
-    } else {
-      points[1] = point;
-    }
-  }
-
-  @override
-  void paint(Canvas canvas, double unit) {
-    final brush = Paint()
-      ..color = color
-      ..strokeWidth = width * unit
-      ..strokeCap = StrokeCap.round
-      ..isAntiAlias = true;
-    if (tool != _Tool.pen) {
-      _paintShape(canvas, tool, points.first, points.last, brush);
-      return;
-    }
-    canvas.drawCircle(points.first, brush.strokeWidth / 2, brush);
-    for (var i = 1; i < points.length; i++) {
-      canvas.drawLine(points[i - 1], points[i], brush);
-    }
-  }
-}
-
-class _Label extends _Annotation {
-  _Label(this.position, this.text, this.color, this.fontSize);
-  final Offset position;
-  final String text;
-  final Color color;
-  final double fontSize;
-
-  @override
-  void paint(Canvas canvas, double unit) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          color: color,
-          backgroundColor: color.computeLuminance() < 0.25
-              ? const Color(0xddffffff)
-              : const Color(0xdc181322),
-          fontSize: fontSize * unit,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    painter.paint(canvas, position);
-    painter.dispose();
-  }
-}
-
-class _PreviewPainter extends CustomPainter {
-  _PreviewPainter(this.image, this.annotations, {this.grid = false});
-  final ui.Image image;
-  final List<_Annotation> annotations;
-  final bool grid;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    canvas.scale(size.width / image.width, size.height / image.height);
-    canvas.drawImage(
-      image,
-      Offset.zero,
-      Paint()..filterQuality = FilterQuality.medium,
-    );
-    final unit = math.max(0.5, math.max(image.width, image.height) / 1000);
-    for (final annotation in annotations) {
-      annotation.paint(canvas, unit);
-    }
-    if (grid) _paintGrid(canvas, image, unit);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_PreviewPainter oldDelegate) => true;
 }

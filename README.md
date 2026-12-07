@@ -75,8 +75,10 @@ The executable and its runtime files are under `build/windows/x64/runner/Release
 
 ## Project layout
 
-- `lib/main.dart` contains the floating launcher and capture workflow.
-- `lib/screenshot_editor.dart` and `lib/screenshot_annotations.dart` contain the editor and drawing tools.
+- `lib/main.dart` starts the app. `lib/app/` contains the app shell and branding.
+- `lib/features/capture/` contains the capture workflow and floating controls.
+- `lib/features/editor/` contains the preview, annotation tools, rendering, and export.
+- `lib/platform/windows/` contains the Dart interface to Windows capture and window controls.
 - `windows/runner/` contains the native capture, tray, notification, and shortcut integration.
 
 To report a problem, open a GitHub issue with your Windows version, FreeRec release tag, capture mode, and any error message. For recording issues, include the output of `ffmpeg -version`.
